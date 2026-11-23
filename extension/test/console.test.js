@@ -78,6 +78,7 @@ const mockBrowser = (live, store, { probeFails = false } = {}) => {
 			reload: async () => {},
 			create: async (props) => ({ id: 9, ...props }),
 		},
+		windows: { getAll: async () => [{ id: 1 }] },
 		action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
 	};
 	globalThis.fetch = async (url) => {

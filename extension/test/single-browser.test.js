@@ -42,10 +42,12 @@ const response = (status, body = {}) => ({ status, headers: new Headers(), json:
 
 const emails = { A: "a@example.com", B: "b@example.com", FRESH: "b@example.com", PLUS: "a+work@example.com" };
 
-const mockBrowser = (live, jars) => {
+const mockBrowser = (live, jars, windows = [{ id: 1 }]) => {
 	let cookies = [cookie("sessionKey", live)];
 	let probed = null;
 	const created = [];
+	const createdWindows = [];
+	const windowUpdates = [];
 	globalThis.chrome = {
 		runtime: { id: "extid" },
 		storage: {
@@ -76,7 +78,11 @@ const mockBrowser = (live, jars) => {
 			create: async (props) => (created.push(props), { id: 9, windowId: 1, ...props }),
 			update: async (id, props) => ({ id, windowId: 1, ...props }),
 		},
-		windows: { update: async () => ({}) },
+		windows: {
+			getAll: async () => windows,
+			create: async (props) => (createdWindows.push(props), { id: 2, tabs: [{ id: 10, windowId: 2 }] }),
+			update: async (id, props) => (windowUpdates.push(props), { id, ...props }),
+		},
 		action: { setBadgeText: async () => {}, setBadgeBackgroundColor: async () => {} },
 	};
 	globalThis.fetch = async (url) => {
@@ -89,6 +95,8 @@ const mockBrowser = (live, jars) => {
 		live: () => cookies.find((c) => c.name === "sessionKey")?.value,
 		signIn: async (session) => chrome.cookies.set({ name: "sessionKey", value: session }),
 		created,
+		createdWindows,
+		windowUpdates,
 	};
 };
 
@@ -138,6 +146,7 @@ test("openAccount opens the url without switching when the account is already ac
 		assert.deepEqual(browser.created.map((tab) => tab.url), ["https://claude.ai/code", "https://claude.ai/code"]);
 		assert.equal((await openAccount("A", "file:///etc/passwd")).error.code, "invalid_request");
 		assert.equal((await openAccount("nope", null)).error.code, "not_found");
+		assert.deepEqual(browser.windowUpdates, []);
 	} finally {
 		restore();
 	}
@@ -231,5 +240,27 @@ test("saving never overwrites a saved account that holds another email", async (
 		assert.equal(browser.jars()["b@example.com"].cookies[0].value, "B");
 	} finally {
 		restore();
+	}
+});
+
+test("with no window open, openAccount opens its page in a minimised window that takes no focus", async () => {
+	const browser = mockBrowser("A", { A: jarOf("A", "a@example.com"), B: jarOf("B", "b@example.com") }, []);
+	try {
+		const opened = await openAccount("B", "https://claude.ai/code");
+		assert.deepEqual([opened.ok, opened.tabId], [true, 10]);
+		assert.deepEqual(browser.createdWindows, [{ url: "https://claude.ai/code", focused: false, state: "minimized" }]);
+		assert.deepEqual([browser.created, browser.windowUpdates], [[], []]);
+	} finally {
+		restore();
+	}
+});
+
+test("nothing in the extension focuses a Chromium window", async () => {
+	const { readFile, readdir } = await import("node:fs/promises");
+	const root = new URL("../", import.meta.url);
+	const lib = new URL("lib/", root);
+	const sources = [...(await readdir(root)).filter((name) => name.endsWith(".js")).map((name) => new URL(name, root)), ...(await readdir(lib)).map((name) => new URL(name, lib))];
+	for (const source of sources) {
+		assert.doesNotMatch(await readFile(source, "utf8"), /focused:\s*true|drawAttention|windows\??\.update/, source.pathname);
 	}
 });

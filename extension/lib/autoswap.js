@@ -66,10 +66,6 @@ const swapForTab = serial(async (tabId, url, key, activeMissing = false) => {
 		if (result.tried.length) await updateSettings((s) => withOwner(s, key, result.label));
 	}
 	if (result.outcome === "unresolved") unresolved.set(key, Date.now());
-	if (result.outcome === "swapped") {
-		const tab = await chrome.tabs.get(tabId).catch(() => null);
-		if (tab?.windowId !== undefined) await chrome.windows?.update(tab.windowId, { focused: true }).catch(() => undefined);
-	}
 	if (result.outcome !== "skipped") await updateSettings((s) => ({ ...s, last: recordLast(key, result.outcome, result.label) }));
 	return result;
 });

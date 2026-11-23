@@ -18,6 +18,7 @@ Remembered owners live in the extension's local storage (link kind and id mapped
 
 ## Staying out of loops
 
+- A switch, automatic or from `ccp`, never brings a running Chromium to the front: the tab loads in its window wherever that window is, or in a new minimised window when none is open, and you go to it when you choose. Only `ccp` starting a Chromium that was closed shows it as any launch does.
 - Switching reloads every claude.ai tab. Those reloads are ignored for 20 seconds, so they cannot trigger another switch.
 - A tab is not handled twice for the same link within a minute.
 - While another account operation is running (a switch from the popup, an `open-for` from `ccp`, the hourly check) auto-swap waits and tries again shortly, then gives up.

@@ -296,7 +296,7 @@ export const signInAnother = serial(async () => {
 	const saved = live.status === "ok" ? await saveLive(live, cookies, null) : null;
 	if (saved?.ok === false) return saved;
 	await clearAccountCookies();
-	await chrome.tabs.create({ url: "https://claude.ai/login" });
+	await openTabWithoutRaising("https://claude.ai/login");
 	return { ok: true, saved };
 });
 
@@ -521,14 +521,15 @@ export const checkForBridge = serial(async () => {
 	return listWithActive();
 });
 
-const focusTab = async (tab) => {
-	if (tab?.windowId !== undefined) await chrome.windows?.update(tab.windowId, { focused: true }).catch(() => undefined);
-	return tab;
+export const openTabWithoutRaising = async (url) => {
+	if ((await chrome.windows.getAll({ windowTypes: ["normal"] })).length) return chrome.tabs.create({ url, active: true });
+	const window = await chrome.windows.create({ url, focused: false, state: "minimized" });
+	return window.tabs?.[0] ?? null;
 };
 
 const claudeTab = async () => {
 	const [existing] = await chrome.tabs.query({ url: CLAUDE_TAB_PATTERNS });
-	return existing ? chrome.tabs.update(existing.id, { active: true }) : chrome.tabs.create({ url: "https://claude.ai/", active: true });
+	return existing ? chrome.tabs.update(existing.id, { active: true }) : openTabWithoutRaising("https://claude.ai/");
 };
 
 export const openAccount = serial(async (label, url) => {
@@ -545,7 +546,7 @@ export const openAccount = serial(async (label, url) => {
 		switched = true;
 		reloadedTabs = result.reloadedTabs;
 	}
-	const tab = await focusTab(url ? await chrome.tabs.create({ url, active: true }) : await claudeTab());
+	const tab = url ? await openTabWithoutRaising(url) : await claudeTab();
 	return { ok: true, label, email: jar.email ?? null, switched, reloadedTabs, tabId: tab?.id ?? null };
 });
 
@@ -615,11 +616,10 @@ export const openFor = serial(async (url) => {
 				continue;
 			}
 		}
-		tab = tab ? await chrome.tabs.update(tab.id, { url, active: true }) : await chrome.tabs.create({ url, active: true });
+		tab = tab ? await chrome.tabs.update(tab.id, { url, active: true }) : await openTabWithoutRaising(url);
 		const result = await waitForVerdict(tab.id);
 		tried.push({ label, result });
 		if (result === "found") {
-			await focusTab(tab);
 			return { ok: true, label, email: savedJar(jars, label)?.email ?? null, tabId: tab.id, tried };
 		}
 		if (result === "closed") tab = null;

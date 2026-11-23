@@ -28,7 +28,7 @@ globalThis.chrome = {
 		onUpdated: listener,
 		onRemoved: listener,
 	},
-	windows: { update: resolved({}) },
+	windows: { getAll: resolved([{ id: 1 }]), create: resolved({ tabs: [{ id: 9 }] }) },
 	offscreen: { hasDocument: resolved(true) },
 	alarms: { create: resolved(undefined), clear: resolved(true), onAlarm: listener },
 	action: { setBadgeText: resolved(undefined), setBadgeBackgroundColor: resolved(undefined) },
