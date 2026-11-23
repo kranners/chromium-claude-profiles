@@ -1,0 +1,1 @@
+Change 20261123-175248-27440: ccp never focuses Chromium's window after an automatic or scripted account switch (autoswap, bridge accounts.open/openFor); popup switch unchanged. Touches: extension/lib/autoswap.js, extension/lib/jars.js, docs; butler-memory chromium-claude-profiles skill line.
